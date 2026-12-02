@@ -2,30 +2,7 @@ package keywave
 
 import std.sync.*
 
-class HookState {
-    let mu: Mutex = Mutex()
-    var x: Int32 = 0
-    var y: Int32 = 0
-    var tick: Int64 = 0
-
-    func update(nx: Int32, ny: Int32, t: Int64): Unit {
-        synchronized(mu) {
-            x = nx
-            y = ny
-            tick = t
-        }
-    }
-
-    func latest(): (Int32, Int32, Int64) {
-        var out: (Int32, Int32, Int64) = (0, 0, 0)
-        synchronized(mu) {
-            out = (x, y, tick)
-        }
-        return out
-    }
-}
-
-let HOOK = HookState()
+/* 钩子采集的坐标由渲染 DLL 中的无锁原子量保存，见 kw_note_mouse / kw_hook_latest。 */
 
 class AppState {
     let mu: Mutex = Mutex()

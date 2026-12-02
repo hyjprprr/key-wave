@@ -196,6 +196,10 @@ foreign func kw_submit(sources: CPointer<KwSource>, count: Int32, strength: Floa
 
 foreign func kw_layout(): Int32
 
+/* 钩子回调只写无锁原子量，避免在系统输入关键路径上进入仓颉运行时。 */
+foreign func kw_note_mouse(x: Int32, y: Int32, tick: UInt64): Unit
+foreign func kw_hook_latest(x: CPointer<Int32>, y: CPointer<Int32>, tick: CPointer<UInt64>): Int32
+
 /* ---- 平台辅助（仓颉侧实现）所需的 Win32 FFI ---- */
 
 foreign func CreateMutexW(lpMutexAttributes: CPointer<Unit>, bInitialOwner: Int32, lpName: CPointer<UInt16>): CPointer<Unit>

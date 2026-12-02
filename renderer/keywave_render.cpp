@@ -11,6 +11,8 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <cwchar>
+#include <exception>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -83,6 +85,11 @@ struct MonitorCtx {
 
 std::atomic<bool> g_running{false};
 std::atomic<bool> g_rebuild{false};
+
+/* 低级鼠标钩子回调运行在系统输入关键路径上，必须无锁、极短。 */
+std::atomic<int> g_hookX{0};
+std::atomic<int> g_hookY{0};
+std::atomic<unsigned long long> g_hookTick{0};
 std::thread g_thread;
 std::mutex g_srcMutex;
 std::vector<KwSource> g_sources;
@@ -327,14 +334,18 @@ bool createDevice() {
 }
 
 void ensureTextures(MonitorCtx& m, int w, int h) {
-    if (m.texW == w && m.texH == h && m.capTex != nullptr) return;
+    /* 波纹半径逐帧变化，bbox 尺寸几乎每帧都不同。按 64px 向上取整做“只增不减”的容量，
+       避免每帧销毁/重建 D3D 纹理和 MB 级上传缓冲（卡顿与内存抖动的来源）。 */
+    int capW = (w + 63) & ~63;
+    int capH = (h + 63) & ~63;
+    if (m.capTex != nullptr && m.texW >= capW && m.texH >= capH) return;
     disposeTextures(m);
-    m.texW = w;
-    m.texH = h;
+    m.texW = capW;
+    m.texH = capH;
 
     D3D11_TEXTURE2D_DESC td{};
-    td.Width = static_cast<UINT>(w);
-    td.Height = static_cast<UINT>(h);
+    td.Width = static_cast<UINT>(capW);
+    td.Height = static_cast<UINT>(capH);
     td.MipLevels = 1;
     td.ArraySize = 1;
     td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
@@ -357,7 +368,7 @@ void ensureTextures(MonitorCtx& m, int w, int h) {
     td.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     g_device->CreateTexture2D(&td, nullptr, &m.stage);
 
-    m.upload.resize(static_cast<size_t>(w) * h * 4);
+    m.upload.resize(static_cast<size_t>(capW) * capH * 4);
 }
 
 void createMonitorWindow(MonitorCtx& m) {
@@ -463,6 +474,20 @@ void hideMonitor(MonitorCtx& m) {
 void renderFrame(const std::vector<KwSource>& sources, float strength, float timeSec) {
     if (g_device == nullptr) return;
 
+    /* 系统模态对话框（文件选择/上传弹窗等）期间暂停渲染：
+       这类窗口会让 BitBlt/UpdateLayeredWindow 成本骤增，且覆盖层压在弹窗上并无意义。 */
+    HWND fg = GetForegroundWindow();
+    if (fg != nullptr) {
+        wchar_t cls[64] = {0};
+        GetClassNameW(fg, cls, 64);
+        if (wcscmp(cls, L"#32770") == 0 ||      /* 标准对话框（含文件选择） */
+            wcscmp(cls, L"CabinetWClass") == 0 || /* 资源管理器式文件对话框 */
+            wcscmp(cls, L"ExploreWClass") == 0) {
+            for (auto* m : g_monitors) hideMonitor(*m);
+            return;
+        }
+    }
+
     for (auto* m : g_monitors) {
         int monW = m->rect.right - m->rect.left;
         int monH = m->rect.bottom - m->rect.top;
@@ -537,10 +562,11 @@ void renderFrame(const std::vector<KwSource>& sources, float strength, float tim
 
         /* 2. 上传捕获纹理（同时检测纯黑帧：受保护/硬件覆盖内容无法抓取时退化，避免黑块） */
         size_t rowBytes = static_cast<size_t>(bw) * 4;
+        size_t texPitch = static_cast<size_t>(m->texW) * 4;
         bool anyNonBlack = false;
         for (int y = 0; y < bh; ++y) {
             const uint8_t* srcRow = m->bits + ((static_cast<size_t>(offY + y) * monW + offX) * 4);
-            memcpy(m->upload.data() + static_cast<size_t>(y) * rowBytes, srcRow, rowBytes);
+            memcpy(m->upload.data() + static_cast<size_t>(y) * texPitch, srcRow, rowBytes);
             if (!anyNonBlack) {
                 for (int x = 0; x < bw; ++x) {
                     const uint8_t* px = srcRow + static_cast<size_t>(x) * 4;
@@ -556,7 +582,7 @@ void renderFrame(const std::vector<KwSource>& sources, float strength, float tim
             continue;
         }
         g_context->UpdateSubresource(m->capTex, 0, nullptr, m->upload.data(),
-                                     static_cast<UINT>(rowBytes), 0);
+                                     static_cast<UINT>(texPitch), 0);
 
         /* 3. 常量缓冲 */
         D3D11_MAPPED_SUBRESOURCE mapped{};
@@ -634,7 +660,7 @@ void renderFrame(const std::vector<KwSource>& sources, float strength, float tim
     }
 }
 
-void frameLoop() {
+void frameLoopImpl() {
     if (!createDevice()) {
         rlog("[render] init failed, renderer disabled");
         return;
@@ -712,7 +738,18 @@ void frameLoop() {
             next = now;
         }
     }
+}
 
+void frameLoop() {
+    /* 任何 C++ 异常都不得逃出渲染线程，否则 std::terminate -> abort -> 整个进程闪退。 */
+    try {
+        frameLoopImpl();
+    } catch (const std::exception& e) {
+        rlog("[render] fatal exception: %s", e.what());
+    } catch (...) {
+        rlog("[render] fatal unknown exception");
+    }
+    g_running.store(false);
     disposeMonitors();
     disposeDevice();
     rlog("[render] loop exit");
@@ -746,5 +783,18 @@ extern "C" void kw_submit(const KwSource* sources, int32_t count, float strength
 
 extern "C" int kw_layout(void) {
     g_rebuild.store(true);
+    return 0;
+}
+
+extern "C" void kw_note_mouse(int x, int y, unsigned long long tick) {
+    g_hookX.store(x, std::memory_order_relaxed);
+    g_hookY.store(y, std::memory_order_relaxed);
+    g_hookTick.store(tick, std::memory_order_release);
+}
+
+extern "C" int kw_hook_latest(int* x, int* y, unsigned long long* tick) {
+    if (x != nullptr) *x = g_hookX.load(std::memory_order_relaxed);
+    if (y != nullptr) *y = g_hookY.load(std::memory_order_relaxed);
+    if (tick != nullptr) *tick = g_hookTick.load(std::memory_order_acquire);
     return 0;
 }

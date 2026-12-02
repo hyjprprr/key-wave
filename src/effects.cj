@@ -7,15 +7,18 @@ import std.math.*
 func mouseHookProc(nCode: Int32, wParam: UIntNative, lParam: CPointer<Unit>): IntNative {
     if (nCode >= 0 && !lParam.isNull()) {
         let info = unsafe { CPointer<WinMsllHook>(lParam).read() }
-        let t = Int64(unsafe { GetTickCount64() })
-        HOOK.update(info.pt.x, info.pt.y, t)
+        let t = unsafe { GetTickCount64() }
+        unsafe { kw_note_mouse(info.pt.x, info.pt.y, t) }
     }
     return unsafe { CallNextHookEx(CPointer<Unit>(), nCode, wParam, lParam) }
 }
 
 func readCursor(now: Int64): (Bool, Int32, Int32) {
-    let (hx, hy, htick) = HOOK.latest()
-    if (htick > 0 && now - htick <= 100) {
+    var hx: Int32 = 0
+    var hy: Int32 = 0
+    var htick: UInt64 = 0
+    unsafe { kw_hook_latest(inout hx, inout hy, inout htick) }
+    if (htick > 0 && now - Int64(htick) <= 100) {
         return (true, hx, hy)
     }
     var pt = WinPoint()

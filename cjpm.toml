@@ -11,4 +11,4 @@
   package-configuration = {}
 
 [target.x86_64-w64-mingw32]
-  link-option = "-Lrenderer -lkeywave_render -luser32 -lgdi32 -lshell32 -ladvapi32 -lshcore renderer/keywave_res.o"
+  link-option = "-Lrenderer -lkeywave_render -luser32 -lgdi32 -lshell32 -ladvapi32 -lshcore --subsystem windows renderer/keywave_res.o"

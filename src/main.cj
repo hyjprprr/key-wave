@@ -41,13 +41,13 @@ main(): Int64 {
     debugLog("1 dpi-aware")
 
     if (kw_single_instance() == 1) {
-        println("[keywave] 已有实例在运行，退出")
+        debugLog("[keywave] 已有实例在运行，退出")
         return 0
     }
     debugLog("2 single-instance ok")
 
     if (sizeOf<KwSource>() != 28) {
-        println("[keywave] KwSource ABI 尺寸异常: ${sizeOf<KwSource>()}")
+        debugLog("[keywave] KwSource ABI 尺寸异常: ${sizeOf<KwSource>()}")
         debugLog("abi mismatch ${sizeOf<KwSource>()}")
         return 1
     }
@@ -55,7 +55,7 @@ main(): Int64 {
 
     APP.loadSettings()
     debugLog("3 config loaded")
-    println("[keywave] 配置: ripple=${APP.snapshot().rippleEnabled} tail=${APP.snapshot().tailEnabled}")
+    debugLog("[keywave] 配置: ripple=${APP.snapshot().rippleEnabled} tail=${APP.snapshot().tailEnabled}")
 
     let className = unsafe { LibC.mallocCString("KeyWaveTrayWnd") }
     let instance = unsafe { GetModuleHandleA(CPointer<UInt8>()) }
@@ -66,7 +66,7 @@ main(): Int64 {
     wc.lpszClassName = className.getChars()
     let atom = unsafe { RegisterClassExA(inout wc) }
     if (atom == 0) {
-        println("[keywave] RegisterClassExA 失败: ${unsafe { GetLastError() }}")
+        debugLog("[keywave] RegisterClassExA 失败: ${unsafe { GetLastError() }}")
         return 1
     }
     debugLog("4 class registered")
@@ -76,7 +76,7 @@ main(): Int64 {
             CPointer<Unit>(), CPointer<Unit>(), instance, CPointer<Unit>())
     }
     if (hwnd.isNull()) {
-        println("[keywave] CreateWindowExA 失败: ${unsafe { GetLastError() }}")
+        debugLog("[keywave] CreateWindowExA 失败: ${unsafe { GetLastError() }}")
         return 1
     }
     APP.hwnd = hwnd
@@ -84,16 +84,16 @@ main(): Int64 {
 
     APP.hook = unsafe { SetWindowsHookExA(WH_MOUSE_LL, mouseHookProc, instance, 0) }
     if (APP.hook.isNull()) {
-        println("[keywave] 鼠标钩子安装失败，使用轮询兜底")
+        debugLog("[keywave] 鼠标钩子安装失败，使用轮询兜底")
     } else {
         debugLog("5b mouse hook ok")
     }
 
     let trayOk = trayAdd(APP)
     if (!trayOk) {
-        println("[keywave] 托盘图标添加失败")
+        debugLog("[keywave] 托盘图标添加失败")
     } else {
-        println("[keywave] 托盘已就绪")
+        debugLog("[keywave] 托盘已就绪")
     }
     debugLog("6 tray ${trayOk}")
 
@@ -114,6 +114,6 @@ main(): Int64 {
     APP.requestStop()
     worker.get()
     trayRemove(APP)
-    println("[keywave] 已退出")
+    debugLog("[keywave] 已退出")
     return 0
 }
