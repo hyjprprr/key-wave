@@ -19,21 +19,27 @@ func debugLog(step: String): Unit {
 
 @C
 func windowProc(hwnd: CPointer<Unit>, msg: UInt32, wparam: UIntNative, lparam: IntNative): IntNative {
-    if (msg == WM_TRAYICON) {
-        if (lparam == IntNative(WM_RBUTTONUP)) {
-            showTrayMenu(APP)
+    /* 窗口过程是 Windows 回调：异常逃出会变成 STATUS_FATAL_USER_CALLBACK_EXCEPTION。 */
+    try {
+        if (msg == WM_TRAYICON) {
+            if (lparam == IntNative(WM_RBUTTONUP)) {
+                showTrayMenu(APP)
+            }
+            return 0
         }
+        if (msg == WM_DISPLAYCHANGE) {
+            unsafe { kw_layout() }
+            return 0
+        }
+        if (msg == WM_DESTROY) {
+            unsafe { PostQuitMessage(0) }
+            return 0
+        }
+        return unsafe { DefWindowProcA(hwnd, msg, wparam, lparam) }
+    } catch (e: Exception) {
+        debugLog("windowProc exception")
         return 0
     }
-    if (msg == WM_DISPLAYCHANGE) {
-        unsafe { kw_layout() }
-        return 0
-    }
-    if (msg == WM_DESTROY) {
-        unsafe { PostQuitMessage(0) }
-        return 0
-    }
-    return unsafe { DefWindowProcA(hwnd, msg, wparam, lparam) }
 }
 
 main(): Int64 {
@@ -82,13 +88,6 @@ main(): Int64 {
     APP.hwnd = hwnd
     debugLog("5 window ${hwnd.toUIntNative()}")
 
-    APP.hook = unsafe { SetWindowsHookExA(WH_MOUSE_LL, mouseHookProc, instance, 0) }
-    if (APP.hook.isNull()) {
-        debugLog("[keywave] 鼠标钩子安装失败，使用轮询兜底")
-    } else {
-        debugLog("5b mouse hook ok")
-    }
-
     let trayOk = trayAdd(APP)
     if (!trayOk) {
         debugLog("[keywave] 托盘图标添加失败")
@@ -108,9 +107,6 @@ main(): Int64 {
     }
 
     unsafe { kw_stop() }
-    if (!APP.hook.isNull()) {
-        unsafe { UnhookWindowsHookEx(APP.hook) }
-    }
     APP.requestStop()
     worker.get()
     trayRemove(APP)

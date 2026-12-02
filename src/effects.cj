@@ -3,24 +3,10 @@ package keywave
 import std.collection.*
 import std.math.*
 
-@C
-func mouseHookProc(nCode: Int32, wParam: UIntNative, lParam: CPointer<Unit>): IntNative {
-    if (nCode >= 0 && !lParam.isNull()) {
-        let info = unsafe { CPointer<WinMsllHook>(lParam).read() }
-        let t = unsafe { GetTickCount64() }
-        unsafe { kw_note_mouse(info.pt.x, info.pt.y, t) }
-    }
-    return unsafe { CallNextHookEx(CPointer<Unit>(), nCode, wParam, lParam) }
-}
-
-func readCursor(now: Int64): (Bool, Int32, Int32) {
-    var hx: Int32 = 0
-    var hy: Int32 = 0
-    var htick: UInt64 = 0
-    unsafe { kw_hook_latest(inout hx, inout hy, inout htick) }
-    if (htick > 0 && now - Int64(htick) <= 100) {
-        return (true, hx, hy)
-    }
+/* 不使用全局 WH_MOUSE_LL 钩子：低级钩子回调运行在系统输入关键路径上，
+   即使只做原子写入，进入仓颉运行时也可能抛出未捕获异常并触发
+   STATUS_FATAL_USER_CALLBACK_EXCEPTION。渲染循环直接轮询 GetCursorPos 即可。 */
+func readCursor(): (Bool, Int32, Int32) {
     var pt = WinPoint()
     if (unsafe { GetCursorPos(inout pt) } == 0) {
         return (false, 0, 0)
@@ -111,6 +97,10 @@ func runEffects(app: AppState): Unit {
     let buf = unsafe { LibC.malloc<KwSource>(count: 64) }
     var rings = ArrayList<Ring>()
     var wakes = ArrayList<Wake>()
+    /* 复用缓冲，避免每帧新建 ArrayList 造成 GC 堆持续增长。 */
+    var ringsSwap = ArrayList<Ring>()
+    var wakesSwap = ArrayList<Wake>()
+    var wakesCap = ArrayList<Wake>()
     var hasLast = false
     var lastX: Int32 = 0
     var lastY: Int32 = 0
@@ -130,10 +120,10 @@ func runEffects(app: AppState): Unit {
         lastTick = now
         let cfg = app.snapshot()
 
-        let (okPos, px, py) = readCursor(now)
+        let (okPos, px, py) = readCursor()
         if (!okPos) {
             submitEmpty(buf)
-            sleep(Duration.millisecond * 8)
+            sleep(Duration.millisecond * 16)
             continue
         }
         let dpi = safeDpi(px, py)
@@ -146,7 +136,7 @@ func runEffects(app: AppState): Unit {
             pulseAcc = 0.0
             hasLast = false
             submitEmpty(buf)
-            sleep(Duration.millisecond * 8)
+            sleep(Duration.millisecond * 16)
             continue
         }
 
@@ -181,24 +171,28 @@ func runEffects(app: AppState): Unit {
         lastY = py
         hasLast = true
 
-        var keepR = ArrayList<Ring>()
+        ringsSwap.clear()
         for (r in rings) {
             if (Float64(now - r.born) <= 600.0) {
-                keepR.add(r)
+                ringsSwap.add(r)
             }
         }
-        rings = keepR
+        let oldRings = rings
+        rings = ringsSwap
+        ringsSwap = oldRings
 
         if (!cfg.tailEnabled) {
             wakes.clear()
         }
-        var keepW = ArrayList<Wake>()
+        wakesSwap.clear()
         for (w in wakes) {
             if (Float64(now - w.born) <= 1000.0) {
-                keepW.add(w)
+                wakesSwap.add(w)
             }
         }
-        wakes = keepW
+        let oldWakes = wakes
+        wakes = wakesSwap
+        wakesSwap = oldWakes
 
         if (wakes.size > 0) {
             let maxLen = cfg.tailCm * Float64(dpi) / 2.54
@@ -224,13 +218,15 @@ func runEffects(app: AppState): Unit {
             if (wakes.size - start > 24) {
                 start = wakes.size - 24
             }
-            var capped = ArrayList<Wake>()
+            wakesCap.clear()
             var j = start
             while (j < wakes.size) {
-                capped.add(wakes[j])
+                wakesCap.add(wakes[j])
                 j += 1
             }
-            wakes = capped
+            let oldCap = wakes
+            wakes = wakesCap
+            wakesCap = oldCap
         }
 
         let sm = strengthMul(cfg.strength)
@@ -269,7 +265,7 @@ func runEffects(app: AppState): Unit {
         }
 
         unsafe { kw_submit(buf, Int32(idx), 1.0) }
-        sleep(Duration.millisecond * 8)
+        sleep(Duration.millisecond * 16)
     }
 
     unsafe { LibC.free(buf) }

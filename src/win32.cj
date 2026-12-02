@@ -104,22 +104,6 @@ foreign func WaitForSingleObject(hHandle: CPointer<Unit>, dwMilliseconds: UInt32
 
 foreign func SetProcessDpiAwarenessContext(value: IntNative): Int32
 
-foreign func SetWindowsHookExA(
-    idHook: Int32,
-    lpfn: CFunc<(Int32, UIntNative, CPointer<Unit>) -> IntNative>,
-    hmod: CPointer<Unit>,
-    threadId: UInt32
-): CPointer<Unit>
-
-foreign func CallNextHookEx(
-    hhk: CPointer<Unit>,
-    nCode: Int32,
-    wParam: UIntNative,
-    lParam: CPointer<Unit>
-): IntNative
-
-foreign func UnhookWindowsHookEx(hhk: CPointer<Unit>): Int32
-
 foreign func RegisterClassExA(wc: CPointer<WinWndClassExA>): UInt16
 
 foreign func CreateWindowExA(
@@ -195,10 +179,6 @@ foreign func kw_stop(): Unit
 foreign func kw_submit(sources: CPointer<KwSource>, count: Int32, strength: Float32): Unit
 
 foreign func kw_layout(): Int32
-
-/* 钩子回调只写无锁原子量，避免在系统输入关键路径上进入仓颉运行时。 */
-foreign func kw_note_mouse(x: Int32, y: Int32, tick: UInt64): Unit
-foreign func kw_hook_latest(x: CPointer<Int32>, y: CPointer<Int32>, tick: CPointer<UInt64>): Int32
 
 /* ---- 平台辅助（仓颉侧实现）所需的 Win32 FFI ---- */
 
@@ -315,8 +295,6 @@ let IDM_EXIT: UInt32 = 1051
 
 let CURSOR_SHOWING: UInt32 = 1
 let CP_UTF8: UInt32 = 65001
-let WH_MOUSE_LL: Int32 = 14
-
 let HKEY_CURRENT_USER: IntNative = 0x80000001
 let ERROR_SUCCESS: Int32 = 0
 let ERROR_FILE_NOT_FOUND: Int32 = 2

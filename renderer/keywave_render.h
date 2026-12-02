@@ -24,8 +24,6 @@ int  kw_start(void);
 void kw_stop(void);
 void kw_submit(const KwSource* sources, int32_t count, float strength);
 int  kw_layout(void);
-void kw_note_mouse(int x, int y, unsigned long long tick);
-int  kw_hook_latest(int* x, int* y, unsigned long long* tick);
 
 #ifdef __cplusplus
 }

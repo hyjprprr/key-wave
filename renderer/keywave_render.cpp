@@ -85,11 +85,6 @@ struct MonitorCtx {
 
 std::atomic<bool> g_running{false};
 std::atomic<bool> g_rebuild{false};
-
-/* 低级鼠标钩子回调运行在系统输入关键路径上，必须无锁、极短。 */
-std::atomic<int> g_hookX{0};
-std::atomic<int> g_hookY{0};
-std::atomic<unsigned long long> g_hookTick{0};
 std::thread g_thread;
 std::mutex g_srcMutex;
 std::vector<KwSource> g_sources;
@@ -783,18 +778,5 @@ extern "C" void kw_submit(const KwSource* sources, int32_t count, float strength
 
 extern "C" int kw_layout(void) {
     g_rebuild.store(true);
-    return 0;
-}
-
-extern "C" void kw_note_mouse(int x, int y, unsigned long long tick) {
-    g_hookX.store(x, std::memory_order_relaxed);
-    g_hookY.store(y, std::memory_order_relaxed);
-    g_hookTick.store(tick, std::memory_order_release);
-}
-
-extern "C" int kw_hook_latest(int* x, int* y, unsigned long long* tick) {
-    if (x != nullptr) *x = g_hookX.load(std::memory_order_relaxed);
-    if (y != nullptr) *y = g_hookY.load(std::memory_order_relaxed);
-    if (tick != nullptr) *tick = g_hookTick.load(std::memory_order_acquire);
     return 0;
 }

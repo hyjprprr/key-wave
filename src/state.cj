@@ -2,14 +2,11 @@ package keywave
 
 import std.sync.*
 
-/* 钩子采集的坐标由渲染 DLL 中的无锁原子量保存，见 kw_note_mouse / kw_hook_latest。 */
-
 class AppState {
     let mu: Mutex = Mutex()
     var cfg: Config = Config()
     var stopped: Bool = false
     var hwnd: CPointer<Unit> = CPointer<Unit>()
-    var hook: CPointer<Unit> = CPointer<Unit>()
 
     func loadSettings(): Unit {
         let c = loadConfig()
