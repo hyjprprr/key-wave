@@ -50,6 +50,8 @@ static void rlog(const char* fmt, ...) {
 namespace {
 
 constexpr int kMaxSources = 64;
+/* 单帧效果区域上限。尾迹可能横跨整屏，若按并集分配纹理会轻易吃掉上百 MB。 */
+constexpr int kMaxEffectDim = 640;
 constexpr float kDispScale = 12.0f;
 
 struct FrameCB {
@@ -364,6 +366,8 @@ void ensureTextures(MonitorCtx& m, int w, int h) {
     g_device->CreateTexture2D(&td, nullptr, &m.stage);
 
     m.upload.resize(static_cast<size_t>(capW) * capH * 4);
+    rlog("[render] tex %dx%d cap=%.1fMB (3 textures + upload)", capW, capH,
+         static_cast<double>(m.upload.size() * 4) / 1048576.0);
 }
 
 void createMonitorWindow(MonitorCtx& m) {
@@ -414,8 +418,11 @@ BOOL CALLBACK EnumProc(HMONITOR hmon, HDC, LPRECT, LPARAM) {
         disposeMonitor(m);
         return TRUE;
     }
-    ZeroMemory(m->bits, static_cast<size_t>(m->rect.right - m->rect.left) *
-                            (m->rect.bottom - m->rect.top) * 4);
+    int monW = m->rect.right - m->rect.left;
+    int monH = m->rect.bottom - m->rect.top;
+    ZeroMemory(m->bits, static_cast<size_t>(monW) * monH * 4);
+    rlog("[render] monitor %dx%d dib=%.1fMB", monW, monH,
+         static_cast<double>(static_cast<size_t>(monW) * monH * 4) / 1048576.0);
     g_monitors.push_back(m);
     return TRUE;
 }
@@ -523,6 +530,28 @@ void renderFrame(const std::vector<KwSource>& sources, float strength, float tim
         if (by < m->rect.top) by = m->rect.top;
         if (bx + bw > m->rect.right) bw = m->rect.right - bx;
         if (by + bh > m->rect.bottom) bh = m->rect.bottom - by;
+
+        /* 把效果区域限制在光标附近，避免纹理/上传缓冲随尾迹跨度涨到整屏尺寸。 */
+        if (bw > kMaxEffectDim || bh > kMaxEffectDim) {
+            int cx = bx + bw / 2;
+            int cy = by + bh / 2;
+            if (!sources.empty()) {
+                cx = static_cast<int>(sources.back().x);
+                cy = static_cast<int>(sources.back().y);
+            }
+            if (bw > kMaxEffectDim) {
+                bx = cx - kMaxEffectDim / 2;
+                bw = kMaxEffectDim;
+            }
+            if (bh > kMaxEffectDim) {
+                by = cy - kMaxEffectDim / 2;
+                bh = kMaxEffectDim;
+            }
+            if (bx < m->rect.left) bx = m->rect.left;
+            if (by < m->rect.top) by = m->rect.top;
+            if (bx + bw > m->rect.right) bx = m->rect.right - bw;
+            if (by + bh > m->rect.bottom) by = m->rect.bottom - bh;
+        }
         if (bw <= 0 || bh <= 0) {
             hideMonitor(*m);
             continue;
