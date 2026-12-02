@@ -3,7 +3,7 @@
 - 日期：2026-12-02
 - 环境：Windows 10.0.29648 x64，双显示器（主屏 2560×1440），DPI 150%，HDR 关闭
 - 构建：仓颉 SDK 1.0.5 + llvm-mingw clang 22，`cjpm build success`
-- 产物：便携版 `dist/keywave.exe` + `keywave_render.dll` + `libcangjie-runtime.dll` + `libboundscheck.dll` + `d3dcompiler_47.dll`；用户级安装包 `dist/KeyWaveSetup.exe`
+- 产物：便携版 `dist/keywave.exe` + `keywave_render.dll` + `libcangjie-runtime.dll` + `libboundscheck.dll` + `d3dcompiler_47.dll`；用户级单文件安装包 `dist/KeyWaveSetup.exe`（仓颉安装器 + 原生自解压引导器）
 
 ## 能力验收
 
@@ -59,13 +59,13 @@
 | 场景 | 结果 | 证据 |
 | --- | --- | --- |
 | 无前台托盘 | 通过 | 启动无窗口，`KeyWaveTrayWnd` 隐藏窗口 + 图标；`debug/menu4.png` |
-| 程序图标 | 通过 | `assets/keywave.ico` 编入 exe/DLL；托盘显示自定义图标，exe 关联图标一致（`ExtractAssociatedIcon` 验证）；`debug/tray_new.png` |
+| 程序图标 | 通过 | 图标编入主程序 exe；仓颉侧 `LoadImageW` 从 exe 资源加载，启动日志 `tray icon=true ok=true`；`debug/setup_ui_cj.png` 可见安装器图标 |
 | 菜单完整性 | 通过 | 中文菜单含全部项与勾选；`menu4.png` |
 | 尾巴开关同步 | 通过 | 键盘选择后 `cmd 1002`，配置文件 `tailEnabled:false` |
 | 设置持久化 | 通过 | 重启后按文件生效（关闭尾巴时渲染源数 1） |
 | 配置损坏回退 | 通过（代码路径） | 解析失败/文件缺失回退默认值，不阻断启动 |
-| 开机自启 | 通过 | `debug/autostart_probe.exe set1` 后注册表出现 `KeyWave = "<exe>" --background`，`set0` 后删除 |
-| 单实例 | 通过 | 第二实例输出“已有实例在运行，退出”，托盘仍只有一个 |
+| 开机自启 | 通过 | 托盘菜单“开机自启”写入 `HKCU\...\Run` 的 `KeyWave = "<exe>" --background`，再次点击删除；两次均核对注册表 |
+| 单实例 | 通过 | 仓颉命名互斥体 + 所有权检测；第二实例输出“已有实例在运行，退出”，托盘仍只有一个 |
 | 退出清理 | 通过 | `WM_CLOSE/退出` 后进程结束、图标移除；`taskkill /F` 后重启正常 |
 
 ### per-user-installer
@@ -74,10 +74,12 @@
 | --- | --- | --- |
 | 无管理员安装 | 通过 | manifest `asInvoker`，安装到 `%LOCALAPPDATA%\Programs\KeyWave`，无 UAC |
 | 文件完整性 | 通过 | 安装目录含 keywave.exe、keywave_render.dll、libcangjie-runtime.dll、libboundscheck.dll、d3dcompiler_47.dll、README、uninstall.exe |
-| 快捷方式与自启 | 通过 | 开始菜单快捷方式；`--desktop`/`--autostart` 创建桌面快捷方式与 HKCU Run；安装器再次打开时正确回显既有勾选 |
+| 快捷方式与自启 | 通过 | 仓颉调用 PowerShell WScript.Shell 创建开始菜单/桌面快捷方式；`--desktop`/`--autostart` 创建 HKCU Run；安装器再次打开时正确回显既有勾选 |
 | 应用启动 | 通过 | 安装后应用从安装目录启动，模块路径指向安装目录内的渲染/运行时 DLL |
-| 图形安装/卸载 | 通过 | 安装器与卸载器界面、按钮流程、完成状态；`debug/setup_ui.png`、`setup_done.png`、`uninstall_ui.png`、`uninstall_done.png`、`setup_ui_preserved.png` |
-| 静默卸载 | 通过 | `uninstall.exe --quiet` 停止应用并清理安装目录、开始菜单/桌面快捷方式、Run 值、卸载注册项；进程与目录均确认移除 |
+| 图形安装/卸载 | 通过 | 仓颉安装器与卸载器界面、按钮流程、完成状态；`debug/setup_ui_cj.png`、`setup_done_cj.png`、`uninstall_ui_cj.png`、`uninstall_done_cj.png` |
+| 单文件安装包 | 通过 | `dist/KeyWaveSetup.exe` 内嵌仓颉安装器与运行时 DLL；静默安装/UI 启动/取消均自动清理 `%TEMP%\KeyWaveSetup_<pid>` |
+| 静默卸载 | 通过 | `uninstall.exe --uninstall --quiet` 停止应用并清理安装目录、开始菜单/桌面快捷方式、Run 值、卸载注册项；安装目录与临时清理目录均确认移除 |
+| 临时清理 | 通过 | 卸载清理进程从临时目录加载运行时 DLL，避免锁住安装目录；清理后自删除临时目录，`KeyWaveUninstall_*` 计数为 0 |
 | 配置处理 | 通过 | `--remove-config` 同时删除 `%APPDATA%\KeyWave`；默认保留配置 |
 
 ## 与任务书的偏差

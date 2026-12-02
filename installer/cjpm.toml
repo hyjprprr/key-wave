@@ -1,0 +1,14 @@
+[package]
+  cjc-version = "1.0.5"
+  name = "keywave_setup"
+  description = "KeyWave 安装程序"
+  version = "0.1.0"
+  target-dir = ""
+  output-type = "executable"
+  compile-option = "-Woff unused"
+  override-compile-option = ""
+  link-option = ""
+  package-configuration = {}
+
+[target.x86_64-w64-mingw32]
+  link-option = "-luser32 -lgdi32 -lshell32 -ladvapi32 -lole32 --subsystem windows installer_res.o"

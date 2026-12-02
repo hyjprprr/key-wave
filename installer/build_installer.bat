@@ -5,26 +5,25 @@ set CANGJIE_HOME=D:\tools\cangjie
 set PATH=%CANGJIE_HOME%\bin;%CANGJIE_HOME%\tools\bin;%CANGJIE_HOME%\tools\lib;%CANGJIE_HOME%\runtime\lib\windows_x86_64_cjnative;%MINGW%\bin;%PATH%
 
 cd /d "%~dp0"
-
-rem Stop a running KeyWave so pack.bat can replace dist\keywave.exe.
+taskkill /IM main.exe /F >nul 2>&1
 taskkill /IM keywave.exe /F >nul 2>&1
 
 call "%~dp0..\pack.bat"
 if errorlevel 1 exit /b 1
 
-set WINDRES="%MINGW%\bin\windres.exe"
-set CLANG="%MINGW%\bin\clang++.exe"
-set CXXFLAGS=-std=c++17 -O2 -fstack-protector-strong -static -municode -mwindows -finput-charset=UTF-8 -fexec-charset=UTF-8 -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=0x0A000000
-set LIBS=-luser32 -lgdi32 -lshell32 -ladvapi32 -lole32 -luuid
-
-%WINDRES% -I "%MINGW%\include" -i uninstall.rc -o uninstall_res.o
+"%MINGW%\bin\windres.exe" -i installer.rc -o installer_res.o
 if errorlevel 1 exit /b 1
-%CLANG% %CXXFLAGS% -DKEYWAVE_UNINSTALLER=1 installer.cpp uninstall_res.o -o uninstall.exe %LIBS%
+cjpm build
 if errorlevel 1 exit /b 1
 
-%WINDRES% -I "%MINGW%\include" -i setup.rc -o setup_res.o
+if not exist "..\dist\setup" mkdir "..\dist\setup"
+copy /y "target\release\bin\main.exe" "..\dist\setup\KeyWaveSetupCj.exe" >nul
+copy /y "%CANGJIE_HOME%\runtime\lib\windows_x86_64_cjnative\libcangjie-runtime.dll" "..\dist\setup\libcangjie-runtime.dll" >nul
+copy /y "%CANGJIE_HOME%\runtime\lib\windows_x86_64_cjnative\libboundscheck.dll" "..\dist\setup\libboundscheck.dll" >nul
+
+"%MINGW%\bin\windres.exe" -i bootstrap.rc -o bootstrap_res.o
 if errorlevel 1 exit /b 1
-%CLANG% %CXXFLAGS% installer.cpp setup_res.o -o "%~dp0..\dist\KeyWaveSetup.exe" %LIBS%
+"%MINGW%\bin\clang++.exe" -std=c++17 -O2 -fstack-protector-strong -static -municode -mwindows -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=0x0A000000 bootstrap.cpp bootstrap_res.o -o "..\dist\KeyWaveSetup.exe" -luser32
 if errorlevel 1 exit /b 1
 
 echo Installer OK: dist\KeyWaveSetup.exe

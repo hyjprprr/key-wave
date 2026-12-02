@@ -96,6 +96,10 @@ foreign func Sleep(ms: UInt32): Unit
 
 foreign func GetLastError(): UInt32
 
+foreign func CloseHandle(hObject: CPointer<Unit>): Int32
+
+foreign func WaitForSingleObject(hHandle: CPointer<Unit>, dwMilliseconds: UInt32): UInt32
+
 /* ---- user32 ---- */
 
 foreign func SetProcessDpiAwarenessContext(value: IntNative): Int32
@@ -186,25 +190,86 @@ foreign func Shell_NotifyIconW(msg: UInt32, data: CPointer<WinNotifyIconDataW>):
 
 foreign func kw_start(): Int32
 
-foreign func kw_single_instance(): Int32
-
 foreign func kw_stop(): Unit
 
 foreign func kw_submit(sources: CPointer<KwSource>, count: Int32, strength: Float32): Unit
 
 foreign func kw_layout(): Int32
 
-foreign func kw_cursor_style(): Int32
+/* ---- 平台辅助（仓颉侧实现）所需的 Win32 FFI ---- */
 
-foreign func kw_dpi_at(x: Int32, y: Int32): Int32
+foreign func CreateMutexW(lpMutexAttributes: CPointer<Unit>, bInitialOwner: Int32, lpName: CPointer<UInt16>): CPointer<Unit>
 
-foreign func kw_app_icon(): CPointer<Unit>
+foreign func LoadCursorW(hInstance: CPointer<Unit>, lpCursorName: IntNative): CPointer<Unit>
 
-foreign func kw_autostart_set(enable: Int32): Int32
+foreign func LoadIconW(hInstance: CPointer<Unit>, lpIconName: IntNative): CPointer<Unit>
 
-foreign func kw_autostart_get(): Int32
+foreign func LoadImageW(
+    hInstance: CPointer<Unit>,
+    name: IntNative,
+    iconType: UInt32,
+    cx: Int32,
+    cy: Int32,
+    fuLoad: UInt32
+): CPointer<Unit>
 
-foreign func kw_message_box_utf8(hwnd: CPointer<Unit>, text: CString, caption: CString, flags: UInt32): Int32
+foreign func GetModuleHandleW(lpModuleName: CPointer<UInt16>): CPointer<Unit>
+
+foreign func GetSystemMetrics(nIndex: Int32): Int32
+
+foreign func MonitorFromPoint(pt: WinPoint, dwFlags: UInt32): CPointer<Unit>
+
+foreign func GetDpiForMonitor(
+    hmonitor: CPointer<Unit>,
+    dpiType: Int32,
+    dpiX: CPointer<UInt32>,
+    dpiY: CPointer<UInt32>
+): Int32
+
+foreign func MessageBoxW(hwnd: CPointer<Unit>, text: CPointer<UInt16>, caption: CPointer<UInt16>,
+    flags: UInt32): Int32
+
+foreign func RegCreateKeyExW(
+    hKey: IntNative,
+    lpSubKey: CPointer<UInt16>,
+    reserved: UInt32,
+    lpClass: CPointer<UInt16>,
+    dwOptions: UInt32,
+    samDesired: UInt32,
+    lpSecurityAttributes: CPointer<Unit>,
+    phkResult: CPointer<IntNative>,
+    lpdwDisposition: CPointer<UInt32>
+): Int32
+
+foreign func RegOpenKeyExW(
+    hKey: IntNative,
+    lpSubKey: CPointer<UInt16>,
+    ulOptions: UInt32,
+    samDesired: UInt32,
+    phkResult: CPointer<IntNative>
+): Int32
+
+foreign func RegSetValueExW(
+    hKey: IntNative,
+    lpValueName: CPointer<UInt16>,
+    reserved: UInt32,
+    dwType: UInt32,
+    lpData: CPointer<UInt16>,
+    cbData: UInt32
+): Int32
+
+foreign func RegDeleteValueW(hKey: IntNative, lpValueName: CPointer<UInt16>): Int32
+
+foreign func RegQueryValueExW(
+    hKey: IntNative,
+    lpValueName: CPointer<UInt16>,
+    lpReserved: CPointer<UInt32>,
+    lpType: CPointer<UInt32>,
+    lpData: CPointer<UInt8>,
+    lpcbData: CPointer<UInt32>
+): Int32
+
+foreign func RegCloseKey(hKey: IntNative): Int32
 
 /* ---- 常量 ---- */
 
@@ -247,6 +312,24 @@ let IDM_EXIT: UInt32 = 1051
 let CURSOR_SHOWING: UInt32 = 1
 let CP_UTF8: UInt32 = 65001
 let WH_MOUSE_LL: Int32 = 14
+
+let HKEY_CURRENT_USER: IntNative = 0x80000001
+let ERROR_SUCCESS: Int32 = 0
+let ERROR_FILE_NOT_FOUND: Int32 = 2
+let WAIT_OBJECT_0: UInt32 = 0
+let WAIT_ABANDONED: UInt32 = 0x80
+let WAIT_TIMEOUT: UInt32 = 0x102
+let WAIT_FAILED: UInt32 = 0xFFFFFFFF
+let KEY_SET_VALUE: UInt32 = 0x0002
+let KEY_QUERY_VALUE: UInt32 = 0x0001
+let REG_SZ: UInt32 = 1
+let SM_CXSMICON: Int32 = 49
+let SM_CYSMICON: Int32 = 50
+let IMAGE_ICON: UInt32 = 1
+let MONITOR_DEFAULTTONEAREST: UInt32 = 2
+let MDT_EFFECTIVE_DPI: Int32 = 0
+let KW_APP_ICON_RES: IntNative = 101
+let IDC_ARROW: IntNative = 32512
 
 func utf8WideBuffer(s: String): CPointer<UInt16> {
     unsafe {

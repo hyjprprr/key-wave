@@ -34,11 +34,12 @@ func trayAdd(app: AppState): Bool {
     nid.uID = 1
     nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP
     nid.uCallbackMessage = WM_TRAYICON
-    nid.hIcon = unsafe { kw_app_icon() }
+    nid.hIcon = kw_app_icon()
     let tip = unsafe { LibC.mallocCString("KeyWave") }
     unsafe { MultiByteToWideChar(CP_UTF8, 0, tip.getChars(), -1, inout nid.szTip, 128) }
     unsafe { LibC.free(tip) }
     let ok = unsafe { Shell_NotifyIconW(NIM_ADD, inout nid) } != 0
+    debugLog("tray icon=${!nid.hIcon.isNull()} ok=${ok}")
     return ok
 }
 
@@ -130,15 +131,12 @@ func handleMenuCommand(app: AppState, cmd: UInt32): Unit {
     } else if (cmd == IDM_AUTOSTART) {
         let next = !app.snapshot().autostart
         let flag = if (next) { Int32(1) } else { Int32(0) }
-        if (unsafe { kw_autostart_set(flag) } == 0) {
+        if (kw_autostart_set(flag) == 0) {
             app.setAutostart(next)
         }
     } else if (cmd == IDM_ABOUT) {
-        let text = unsafe { LibC.mallocCString("KeyWave 1.0\n光标水波纹美化\n\n右键托盘图标可开关尾巴与波纹。") }
-        let caption = unsafe { LibC.mallocCString("关于 KeyWave") }
-        unsafe { kw_message_box_utf8(app.hwnd, text, caption, 0x40) }
-        unsafe { LibC.free(text) }
-        unsafe { LibC.free(caption) }
+        kw_message_box_utf8(app.hwnd, "KeyWave 1.0\n光标水波纹美化\n\n右键托盘图标可开关尾巴与波纹。",
+            "关于 KeyWave", 0x40)
     } else if (cmd == IDM_EXIT) {
         unsafe { DestroyWindow(app.hwnd) }
     }

@@ -1,5 +1,6 @@
 # ---- Build outputs ----
 /target/
+/installer/target/
 /dist/
 
 # ---- Cangjie / native compiler artifacts ----
@@ -18,7 +19,7 @@
 *.map
 
 # cjpm generates this lock file
-/cjpm.lock
+cjpm.lock
 
 # ---- Local debug / test artifacts ----
 # Test scripts, probe executables and acceptance screenshots are local-only.

@@ -7,7 +7,7 @@ set PATH=%CANGJIE_HOME%\bin;%CANGJIE_HOME%\tools\bin;%CANGJIE_HOME%\tools\lib;%C
 cd /d "%~dp0renderer"
 "%MINGW%\bin\windres.exe" -i keywave.rc -o keywave_res.o
 if errorlevel 1 exit /b 1
-"%MINGW%\bin\clang++.exe" -shared -std=c++17 -O2 -fstack-protector-strong -static -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=0x0A000000 keywave_render.cpp keywave_res.o -o keywave_render.dll -Wl,--out-implib,libkeywave_render.a -luser32 -lgdi32 -lshell32 -ladvapi32 -lshcore -ld3d11 -ldxgi -ld3dcompiler -luuid
+"%MINGW%\bin\clang++.exe" -shared -std=c++17 -O2 -fstack-protector-strong -static -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=0x0A000000 keywave_render.cpp -o keywave_render.dll -Wl,--out-implib,libkeywave_render.a -luser32 -lgdi32 -lshell32 -ladvapi32 -ld3d11 -ldxgi -ld3dcompiler -luuid
 if errorlevel 1 exit /b 1
 
 cd /d "%~dp0"

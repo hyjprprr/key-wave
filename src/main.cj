@@ -11,7 +11,7 @@ func debugLog(step: String): Unit {
         dir = v
     }
     try {
-        File.writeTo(dir + "\\keywave-run.log", step.toArray())
+        File.appendTo(dir + "\\keywave-run.log", (step + "\n").toArray())
     } catch (e: Exception) {
         /* 调试日志失败不影响运行 */
     }
@@ -40,7 +40,7 @@ main(): Int64 {
     unsafe { SetProcessDpiAwarenessContext(-4) }
     debugLog("1 dpi-aware")
 
-    if (unsafe { kw_single_instance() } == 1) {
+    if (kw_single_instance() == 1) {
         println("[keywave] 已有实例在运行，退出")
         return 0
     }
@@ -80,7 +80,7 @@ main(): Int64 {
         return 1
     }
     APP.hwnd = hwnd
-    debugLog("5 window created")
+    debugLog("5 window ${hwnd.toUIntNative()}")
 
     APP.hook = unsafe { SetWindowsHookExA(WH_MOUSE_LL, mouseHookProc, instance, 0) }
     if (APP.hook.isNull()) {
@@ -89,12 +89,13 @@ main(): Int64 {
         debugLog("5b mouse hook ok")
     }
 
-    if (!trayAdd(APP)) {
+    let trayOk = trayAdd(APP)
+    if (!trayOk) {
         println("[keywave] 托盘图标添加失败")
     } else {
         println("[keywave] 托盘已就绪")
     }
-    debugLog("6 tray added")
+    debugLog("6 tray ${trayOk}")
 
     unsafe { kw_start() }
     let worker = spawn { runEffects(APP) }

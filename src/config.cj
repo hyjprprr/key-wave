@@ -159,7 +159,7 @@ func loadConfig(): Config {
     if (c.tailCm != 5.0 && c.tailCm != 15.0) {
         c.tailCm = 10.0
     }
-    c.autostart = (unsafe { kw_autostart_get() }) == 1
+    c.autostart = kw_autostart_get() == 1
     return c
 }
 

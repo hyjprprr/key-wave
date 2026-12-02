@@ -2,8 +2,9 @@
 
 KeyWave 是一个 Windows 平台的**光标水波纹美化工具**：常驻通知区域、没有前台窗口，在光标处渲染对桌面内容产生折射扭曲的水波纹，并在光标移动时留下约 10 厘米的水波尾迹。
 
-- 主控：仓颉（消息循环、托盘、配置、鼠标钩子、效果状态机）
+- 主控：仓颉（消息循环、托盘、配置、鼠标钩子、效果状态机、平台辅助、安装/卸载）
 - 渲染：`keywave_render.dll`（C++ / D3D11 像素着色器 + 分层窗口呈现）
+- 安装包：仓颉安装器 + 小型原生自解压引导器（只负责解出安装器及其运行时 DLL）
 
 ## 功能
 
@@ -27,12 +28,14 @@ KeyWave 是一个 Windows 平台的**光标水波纹美化工具**：常驻通�
 ```bat
 build.bat                        :: 编译 renderer\keywave_render.dll 与仓颉主程序
 pack.bat                         :: 产出便携版 dist\keywave.exe + 渲染/仓颉运行时 DLL
-installer\build_installer.bat    :: 构建用户级安装包 dist\KeyWaveSetup.exe
+installer\build_installer.bat    :: 编译仓颉安装器并打包单文件 dist\KeyWaveSetup.exe
 ```
+
+`installer\build_installer.bat` 会先刷新 `dist`，再用 windres 编入安装器资源，`cjpm` 构建仓颉安装器，最后用一个小型原生引导器把仓颉安装器与 `libcangjie-runtime.dll`、`libboundscheck.dll` 封装成单文件 `dist\KeyWaveSetup.exe`。Windows 上仓颉运行时没有可用的静态链接开关，因此这个引导器只做解压/启动，全部安装逻辑仍在仓颉侧。
 
 构建要求 `PATH` 中包含仓颉 `bin`、`tools\bin`、运行时库目录、stdx（如需）以及 llvm-mingw 的 `bin`（`build.bat` 已处理）。运行时产物需要与 `keywave_render.dll` 同目录。
 
-图标资源 `assets/keywave.ico`（多尺寸）由 `tools/build_icon.ps1` 从母版 PNG 生成，构建时通过 `renderer/keywave.rc` 同时编入 exe 与 DLL，托盘直接使用该图标。
+图标资源 `assets/keywave.ico`（多尺寸）由 `tools/build_icon.ps1` 从母版 PNG 生成，构建时通过 `renderer/keywave.rc` 编入主程序 exe，安装器、引导器与卸载器也各自嵌入同一图标。
 
 `dist` 是自包含的便携目录，已包含 `keywave_render.dll`、`libcangjie-runtime.dll`、`libboundscheck.dll` 与 `d3dcompiler_47.dll`，运行时不需要仓颉 SDK 在 `PATH` 中。
 
@@ -40,7 +43,7 @@ installer\build_installer.bat    :: 构建用户级安装包 dist\KeyWaveSetup.e
 
 双击 `dist\KeyWaveSetup.exe` 即可安装到当前用户目录 `%LOCALAPPDATA%\Programs\KeyWave`，不会请求管理员权限，也不需要 UAC。安装器会创建开始菜单快捷方式，可选创建桌面快捷方式与开机自启。
 
-卸载可以通过 Windows“设置 → 应用 → 已安装的应用”，或运行安装目录下的 `uninstall.exe`；卸载器会停止正在运行的 KeyWave，并清理快捷方式、自启项、卸载注册项与程序文件。安装包本身是单个 exe，内部已嵌入全部程序文件和运行时 DLL。
+卸载可以通过 Windows“设置 → 应用 → 已安装的应用”，或运行安装目录下的 `uninstall.exe`；卸载器会停止正在运行的 KeyWave，并清理快捷方式、自启项、卸载注册项与程序文件。安装包本身是单个 exe，内部已嵌入仓颉安装器、程序文件与全部运行时 DLL。
 
 
 ## 运行
@@ -85,7 +88,7 @@ keywave_render.dll（渲染线程，约 60fps）
 - UAC 安全桌面与管理员提权窗口上方：受 Windows 完整性层级限制，效果不可见。
 - HDR 显示器：`BitBlt` 只能取得 SDR 映射内容，已自动降低效果强度，观感仍有差异。
 - 受保护视频等硬件覆盖区域无法捕获，该区域效果自动退化。
-- 首版无安装器、无完整设置窗口，所有设置通过托盘菜单完成。
+- 没有完整设置窗口，所有设置通过托盘菜单完成。
 
 ## 调试
 

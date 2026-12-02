@@ -1,0 +1,8 @@
+#include <windows.h>
+
+1 24 "installer.manifest"
+101 ICON "../assets/keywave.ico"
+
+200 RCDATA "../dist/setup/KeyWaveSetupCj.exe"
+201 RCDATA "../dist/setup/libcangjie-runtime.dll"
+202 RCDATA "../dist/setup/libboundscheck.dll"

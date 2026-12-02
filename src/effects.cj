@@ -93,7 +93,7 @@ func absInt(v: Int32): Int32 {
 }
 
 func safeDpi(x: Int32, y: Int32): Int32 {
-    let d = unsafe { kw_dpi_at(x, y) }
+    let d = kw_dpi_at(x, y)
     if (d <= 0) {
         return 96
     }
@@ -147,7 +147,7 @@ func runEffects(app: AppState): Unit {
             continue
         }
 
-        let style = unsafe { kw_cursor_style() }
+        let style = kw_cursor_style()
         let target = styleFactor(style)
         smoothed += (target - smoothed) * (1.0 - exp(-dt / 0.3))
         if (smoothed < 0.2) {
