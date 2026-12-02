@@ -1,0 +1,54 @@
+# ---- Build outputs ----
+/target/
+/dist/
+
+# ---- Cangjie / native compiler artifacts ----
+*.cjo
+*.cj.d
+*.o
+*.obj
+*.a
+*.lib
+*.dll
+*.exe
+*.res
+*.pdb
+*.ilk
+*.exp
+*.map
+
+# cjpm generates this lock file
+/cjpm.lock
+
+# ---- Local debug / test artifacts ----
+# Test scripts, probe executables and acceptance screenshots are local-only.
+/debug/
+
+# ---- Logs and temporary files ----
+*.log
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+
+# ---- Archives ----
+*.zip
+*.7z
+*.rar
+
+# ---- IDE / editor settings ----
+/.vscode/
+/.idea/
+/.vs/
+/.qoder/
+*.user
+*.suo
+*.swp
+*.swo
+*~
+
+# ---- OS metadata ----
+Thumbs.db
+Desktop.ini
+.DS_Store

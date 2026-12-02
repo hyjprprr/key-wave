@@ -1,0 +1,14 @@
+[package]
+  cjc-version = "1.0.5"
+  name = "keywave"
+  description = "KeyWave - 光标水波纹美化"
+  version = "0.1.0"
+  target-dir = ""
+  output-type = "executable"
+  compile-option = ""
+  override-compile-option = ""
+  link-option = ""
+  package-configuration = {}
+
+[target.x86_64-w64-mingw32]
+  link-option = "-Lrenderer -lkeywave_render -luser32 -lgdi32 -lshell32 -ladvapi32 renderer/keywave_res.o"

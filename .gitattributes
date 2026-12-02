@@ -1,0 +1,26 @@
+# Normalize text files to LF by default.
+* text=auto eol=lf
+
+# Windows command scripts must keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Cangjie sources.
+*.cj text eol=lf linguist-language=Cangjie
+
+# Binary assets and build outputs.
+*.ico binary
+*.png binary
+*.exe binary
+*.dll binary
+*.a binary
+*.lib binary
+*.o binary
+*.obj binary
+*.res binary
+*.pdb binary
+*.cjo binary
+*.zip binary
+*.7z binary
+*.rar binary

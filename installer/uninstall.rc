@@ -1,0 +1,21 @@
+#include <windows.h>
+
+1 24 "installer.manifest"
+101 ICON "../assets/keywave.ico"
+
+101 DIALOGEX 0, 0, 340, 200
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "KeyWave Uninstall"
+FONT 9, "Microsoft YaHei UI"
+BEGIN
+    ICON 101, -1, 12, 12, 24, 24
+    LTEXT "", 1005, 48, 11, 280, 16
+    LTEXT "", 1006, 48, 28, 280, 32
+    LTEXT "", 1007, 12, 74, 60, 12
+    EDITTEXT 1000, 12, 88, 316, 14, ES_READONLY | ES_AUTOHSCROLL
+    CONTROL "", 1004, "BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, 12, 116, 300, 14
+    LTEXT "", 1003, 12, 140, 316, 28
+    PUSHBUTTON "Uninstall", IDOK, 172, 174, 72, 22
+    PUSHBUTTON "Cancel", IDCANCEL, 252, 174, 72, 22
+END

@@ -1,0 +1,30 @@
+#include <windows.h>
+
+1 24 "installer.manifest"
+101 ICON "../assets/keywave.ico"
+
+201 RCDATA "../dist/keywave.exe"
+202 RCDATA "../dist/keywave_render.dll"
+203 RCDATA "../dist/d3dcompiler_47.dll"
+204 RCDATA "../dist/README.md"
+205 RCDATA "uninstall.exe"
+206 RCDATA "../dist/libcangjie-runtime.dll"
+207 RCDATA "../dist/libboundscheck.dll"
+
+100 DIALOGEX 0, 0, 340, 210
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "KeyWave Setup"
+FONT 9, "Microsoft YaHei UI"
+BEGIN
+    ICON 101, -1, 12, 12, 24, 24
+    LTEXT "", 1005, 48, 11, 280, 16
+    LTEXT "", 1006, 48, 28, 280, 20
+    LTEXT "", 1007, 12, 58, 60, 12
+    EDITTEXT 1000, 12, 72, 316, 14, ES_READONLY | ES_AUTOHSCROLL
+    CONTROL "", 1001, "BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, 12, 98, 220, 14
+    CONTROL "", 1002, "BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, 12, 118, 220, 14
+    LTEXT "", 1003, 12, 146, 316, 32
+    PUSHBUTTON "Install", IDOK, 172, 182, 72, 22
+    PUSHBUTTON "Cancel", IDCANCEL, 252, 182, 72, 22
+END
