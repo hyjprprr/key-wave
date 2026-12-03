@@ -75,6 +75,10 @@ struct WinNotifyIconDataW {
 
 /* ---- 与 keywave_render.h 保持完全一致的 ABI ---- */
 
+/* KwSource：一个波源，按值塞进渲染层的常量缓冲。
+   字段顺序/类型/以及 28 字节的总尺寸都不能动——渲染 DLL 用同一份布局直接读，
+   main.cj 启动时用 sizeOf<KwSource>() != 28 做一次自检，就是为了在布局漂移时立刻停下。
+   x/y 是屏幕坐标，radius 是波前半径（像素），bandWidth 是环宽，kind 0=波纹 1=尾巴。 */
 @C
 struct KwSource {
     var x: Float32 = 0.0
@@ -172,6 +176,8 @@ foreign func Shell_NotifyIconW(msg: UInt32, data: CPointer<WinNotifyIconDataW>):
 
 /* ---- keywave_render.dll ---- */
 
+/* 渲染层导出：kw_start 起渲染线程、kw_stop 停并等待、
+   kw_submit 每帧提交波源快照、kw_layout 请求重建显示器布局（异步，只置标志位）。 */
 foreign func kw_start(): Int32
 
 foreign func kw_stop(): Unit
@@ -313,6 +319,10 @@ let MDT_EFFECTIVE_DPI: Int32 = 0
 let KW_APP_ICON_RES: IntNative = 101
 let IDC_ARROW: IntNative = 32512
 
+/* utf8WideBuffer：UTF-8 String → 以 0 结尾的 UTF-16 缓冲，调用方负责 LibC.free。
+   必须先探长度再分配：MultiByteToWideChar 不会自动扩容，少算一个宽字符就会被静默截断。
+   转换失败返回空指针，所有调用点都得先判空——传空指针给 Win32 会变成"参数无效"，
+   现场表现是菜单少了文字、消息框弹不出来，很难往编码上联想。 */
 func utf8WideBuffer(s: String): CPointer<UInt16> {
     unsafe {
         let cs = LibC.mallocCString(s)

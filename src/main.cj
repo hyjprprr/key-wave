@@ -5,6 +5,9 @@ import std.fs.*
 
 let APP = AppState()
 
+/* debugLog：把执行阶段追加到 %TEMP%\keywave-run.log。
+   这个进程没有控制台，崩溃后再也无从取证，所以启动流程每一步都留一行脚印；
+   写日志失败必须静默吞掉——日志本身绝不允许把启动流程搞挂。 */
 func debugLog(step: String): Unit {
     var dir = "."
     if (let Some(v) <- getVariable("TEMP")) {
@@ -17,6 +20,9 @@ func debugLog(step: String): Unit {
     }
 }
 
+/* windowProc：托盘隐藏窗口的消息过程，只在 UI 线程上被调用。
+   职责：托盘右键弹菜单、显示器变化转交渲染层重建、窗口销毁时退出消息循环。
+   整个函数体包在 try 里：异常穿过 C 回调边界会变成 STATUS_FATAL_USER_CALLBACK_EXCEPTION 直接杀进程。 */
 @C
 func windowProc(hwnd: CPointer<Unit>, msg: UInt32, wparam: UIntNative, lparam: IntNative): IntNative {
     /* 窗口过程是 Windows 回调：异常逃出会变成 STATUS_FATAL_USER_CALLBACK_EXCEPTION。 */
@@ -42,6 +48,11 @@ func windowProc(hwnd: CPointer<Unit>, msg: UInt32, wparam: UIntNative, lparam: I
     }
 }
 
+/* main：进程入口，按固定顺序装配整个应用——
+   进程级 DPI 感知 → 单实例 → KwSource ABI 校验 → 读配置 → 注册窗口类/建隐藏窗口
+   → 托盘图标 → 起渲染线程与效果线程 → 跑消息循环 → 逆序收尾。
+   任一步失败都直接返回非 0 并留日志，不做"半启动"：
+   图标在、功能全无、用户还不知道该重启哪个，是最难排查的故障形态。 */
 main(): Int64 {
     unsafe { SetProcessDpiAwarenessContext(-4) }
     debugLog("1 dpi-aware")

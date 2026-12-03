@@ -1,5 +1,7 @@
 package keywave
 
+/* withCheck：按开关状态决定菜单项要不要带勾选标记。
+   菜单每次弹出都重建，勾选态直接由配置现算，不保存任何"菜单状态"。 */
 func withCheck(flags: UInt32, on: Bool): UInt32 {
     if (on) {
         return flags | MF_CHECKED
@@ -7,6 +9,9 @@ func withCheck(flags: UInt32, on: Bool): UInt32 {
     return flags
 }
 
+/* addMenuItem：向菜单追加一个普通项。
+   标签要 UTF-8 → UTF-16 转一次，AppendMenuW 只在本次调用内使用这块缓冲，
+   用完立刻释放，不留悬挂指针。 */
 func addMenuItem(menu: CPointer<Unit>, flags: UInt32, id: UInt32, label: String): Unit {
     let w = utf8WideBuffer(label)
     unsafe { AppendMenuW(menu, flags, UIntNative(id), w) }
@@ -15,10 +20,13 @@ func addMenuItem(menu: CPointer<Unit>, flags: UInt32, id: UInt32, label: String)
     }
 }
 
+/* addSeparator：追加一条分隔线（无文本、无 id，传空指针即可）。 */
 func addSeparator(menu: CPointer<Unit>): Unit {
     unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, CPointer<UInt16>()) }
 }
 
+/* addSubMenu：把一个已建好的弹出菜单挂到父菜单上。
+   注意 MF_POPUP 时 id 位置放的是子菜单句柄，不是命令 ID。 */
 func addSubMenu(menu: CPointer<Unit>, sub: CPointer<Unit>, label: String): Unit {
     let w = utf8WideBuffer(label)
     unsafe { AppendMenuW(menu, MF_POPUP, sub.toUIntNative(), w) }
@@ -27,6 +35,9 @@ func addSubMenu(menu: CPointer<Unit>, sub: CPointer<Unit>, label: String): Unit 
     }
 }
 
+/* trayAdd：把图标注册进任务栏通知区，点击/右键回调消息用自定义的 WM_TRAYICON。
+   图标句柄和提示文字任一项无效都会导致"添加返回成功但托盘里看不见"，所以日志里把两者都记下来。
+   提示文字用 MultiByteToWideChar 直接写进 szTip（固定 128 宽字符），不额外分配。 */
 func trayAdd(app: AppState): Bool {
     var nid = WinNotifyIconDataW()
     nid.cbSize = UInt32(sizeOf<WinNotifyIconDataW>())
@@ -43,6 +54,8 @@ func trayAdd(app: AppState): Bool {
     return ok
 }
 
+/* trayRemove：退出时注销托盘图标。
+   不做的话任务栏会留下一个点不动的死图标，直到用户把鼠标划过去才消失。 */
 func trayRemove(app: AppState): Unit {
     var nid = WinNotifyIconDataW()
     nid.cbSize = UInt32(sizeOf<WinNotifyIconDataW>())
@@ -51,6 +64,12 @@ func trayRemove(app: AppState): Unit {
     unsafe { Shell_NotifyIconW(NIM_DELETE, inout nid) }
 }
 
+/* showTrayMenu：在光标位置弹出托盘菜单，并按当前配置实时构建勾选态。
+   两个容易踩的点：
+   1) TrackPopupMenu 之前先 SetForegroundWindow、之后再 PostMessage(WM_NULL)，
+      这是托盘菜单的经典套路，漏了这两步菜单点外面不会消失；
+   2) 用 TPM_RETURNCMD 直接拿到命令 ID 自行分发，不走 WM_COMMAND，
+      省掉一份命令路由表，也让"菜单关闭后才能安全改配置"这件事更好控制。 */
 func showTrayMenu(app: AppState): Unit {
     debugLog("menu: enter")
     let cfg = app.snapshot()
@@ -103,6 +122,11 @@ func showTrayMenu(app: AppState): Unit {
     }
 }
 
+/* handleMenuCommand：把菜单命令 ID 分派到具体动作。
+   开关类项都先读当前值再取反，而不是写入固定状态——
+   否则一旦菜单显示和配置不同步，用户就会越点越迷惑。
+   自启项额外要求注册表写入成功才更新配置，避免"界面显示已开、实际没写进去"。
+   退出项走 DestroyWindow → WM_DESTROY → PostQuitMessage，让消息循环自然收敛。 */
 func handleMenuCommand(app: AppState, cmd: UInt32): Unit {
     if (cmd == IDM_RIPPLE) {
         app.setRipple(!app.snapshot().rippleEnabled)

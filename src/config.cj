@@ -3,6 +3,10 @@ package keywave
 import std.env.*
 import std.fs.*
 
+/* Config：持久化配置。
+   strength 是档位（0 轻 / 1 中 / 2 强）而不是幅值，freqScale 是频率倍率，
+   tailCm 用厘米而非像素——用户能理解长度，像素数只跟屏幕有关。
+   autostart 只作缓存展示，真值永远以注册表为准（见 loadConfig）。 */
 class Config {
     var rippleEnabled: Bool = true
     var tailEnabled: Bool = true
@@ -12,6 +16,9 @@ class Config {
     var autostart: Bool = false
 }
 
+/* configDir：配置目录 %APPDATA%\KeyWave。
+   取不到 APPDATA 就退回当前目录——宁可配置写到奇怪的地方，
+   也不要因为一个环境变量缺失就让整个启动流程崩掉。 */
 func configDir(): String {
     var base = "."
     if (let Some(v) <- getVariable("APPDATA")) {
@@ -20,10 +27,14 @@ func configDir(): String {
     return base + "\\KeyWave"
 }
 
+/* configPath：配置文件的完整路径（目录 + config.json）。 */
 func configPath(): String {
     return configDir() + "\\config.json"
 }
 
+/* memFind：朴素子串查找，返回首次出现的字节下标，找不到返回 -1。
+   配置文件只有几百字节，O(n*m) 完全够用，
+   不值得为它引依赖或手写 KMP——可读性比这点常数重要。 */
 func memFind(src: Array<UInt8>, pat: Array<UInt8>): Int64 {
     if (pat.size == 0 || src.size < pat.size) {
         return -1
@@ -48,6 +59,10 @@ func memFind(src: Array<UInt8>, pat: Array<UInt8>): Int64 {
     return -1
 }
 
+/* valueStart：定位 "key": 之后第一个非空白字节的下标，找不到返回 -1。
+   这是手写取值的入口——只求能读回自己写出去的那几个字段，
+   所以不做完整 JSON 解析：字符串转义、嵌套对象、数组一概不支持。
+   找冒号时跳过空格，是为了容忍用户手改配置时留下的排版差异。 */
 func valueStart(bytes: Array<UInt8>, key: String): Int64 {
     let pat = ("\"" + key + "\"").toArray()
     let k = memFind(bytes, pat)
@@ -73,6 +88,9 @@ func valueStart(bytes: Array<UInt8>, key: String): Int64 {
     return i
 }
 
+/* parseBoolField：取布尔字段，只认字面量 true / false。
+   逐字节比较而不是先切字符串，是为了避免为几个字符分配临时 String；
+   其它任何内容（缺字段、写成 1/0、被截断）一律返回默认值。 */
 func parseBoolField(text: String, key: String, def: Bool): Bool {
     let bytes = text.toArray()
     var i = valueStart(bytes, key)
@@ -90,6 +108,10 @@ func parseBoolField(text: String, key: String, def: Bool): Bool {
     return def
 }
 
+/* parseNumberField：取数值字段，手工扫可选负号 + 整数部分 + 可选小数部分。
+   只认 0-9 与一个小数点，恰好覆盖本程序写出去的所有数值；
+   不支持科学计数法——那不是本文件会写出来的格式。
+   连一位数字都没读到（got=false）就返回默认值，避免把 "null" 之类当成 0。 */
 func parseNumberField(text: String, key: String, def: Float64): Float64 {
     let bytes = text.toArray()
     var i = valueStart(bytes, key)
@@ -127,6 +149,11 @@ func parseNumberField(text: String, key: String, def: Float64): Float64 {
     return val
 }
 
+/* loadConfig：读配置并做一次范围校验，任何异常都退回默认值。
+   校验不是多余的：配置文件是用户可手改的，越界的 strength/freqScale
+   会让波纹要么糊屏要么彻底看不见，还很难联想到是配置的问题。
+   autostart 特意不从文件读，而以注册表真实状态为准——
+   否则"配置说已开、注册表已被清理"会让菜单勾选骗人。 */
 func loadConfig(): Config {
     let c = Config()
     try {
@@ -163,6 +190,9 @@ func loadConfig(): Config {
     return c
 }
 
+/* saveConfig：把配置序列化成一行 JSON 写盘（字段与顺序固定，便于人手看）。
+   写失败只吞异常，不阻断运行——配置存不下也不该影响正在跑的效果；
+   但注意这意味着"设置可能没持久化"，所以菜单操作不能依赖"写完就一定有"。 */
 func saveConfig(c: Config): Unit {
     let text = "{\"rippleEnabled\":${c.rippleEnabled},\"tailEnabled\":${c.tailEnabled}," +
         "\"strength\":${c.strength},\"freqScale\":${c.freqScale},\"tailCm\":${c.tailCm}}"
