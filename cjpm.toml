@@ -2,7 +2,7 @@
   cjc-version = "1.0.5"
   name = "keywave"
   description = "KeyWave - 光标水波纹美化"
-  version = "0.1.0"
+  version = "0.1.1"
   target-dir = ""
   output-type = "executable"
   compile-option = ""

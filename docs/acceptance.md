@@ -13,6 +13,7 @@
 | --- | --- | --- |
 | 点击穿透 | 通过 | 覆盖区域内 `WindowFromPoint` 返回 `Chrome_RenderWidgetHostHWND`，未命中 `KeyWaveOverlayWnd` |
 | 不捕获自身 | 通过 | 分层窗口 + 无 `CAPTUREBLT` 的 BitBlt；持续移动/静止截图均无自身重影；设计上分层窗口被排除 |
+| 暂停后恢复置顶 | 通过（2026-12-06 修复） | 托盘关闭再启用后覆盖层改由 `SetWindowPos(HWND_TOPMOST, ..., SWP_SHOWWINDOW)` 恢复显示；重启验证前为"仅桌面可见"，修复后构建通过 |
 | 多显示器 | 通过 | 双屏各一个覆盖窗口；第二屏截图 `debug/mon2.png` 可见波纹；跨屏移动无残留 |
 | 混合 DPI | 通过 | 进程 Per-Monitor V2；按屏物理像素与 DPI 换算；150% 屏上波纹/尾迹尺度一致 |
 | 显示器变化 | 通过 | 模拟 `WM_DISPLAYCHANGE` 后渲染日志出现新的 `monitors=2`，窗口重建 |

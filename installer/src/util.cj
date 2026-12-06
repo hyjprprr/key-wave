@@ -7,7 +7,7 @@ import std.fs.*
 let RUN_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 let UNINSTALL_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\KeyWave"
 let APP_NAME = "KeyWave"
-let APP_VERSION = "0.1.0"
+let APP_VERSION = "0.1.1"
 
 func utf8WideBuffer(s: String): CPointer<UInt16> {
     unsafe {

@@ -720,7 +720,12 @@ void renderFrame(const std::vector<KwSource>& sources, float strength, float tim
         m->prevValid = true;
 
         if (!m->visible) {
-            ShowWindow(m->hwnd, SW_SHOWNOACTIVATE);
+            /* 重新显示时必须重申 HWND_TOPMOST：SW_HIDE 会把窗口从 z-order 摘下，
+               仅用 SW_SHOWNOACTIVATE 恢复时窗口虽仍带 WS_EX_TOPMOST 样式位，
+               却可能排在其它置顶窗口之后，表现为效果只在桌面可见、被应用窗口盖住。
+               SetWindowPos 一次完成“显示 + 置顶”，NOACTIVATE 保证不抢焦点。 */
+            SetWindowPos(m->hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
             m->visible = true;
         }
         BOOL ok = updateLayered(*m, unionDirty);
